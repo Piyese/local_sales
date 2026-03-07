@@ -17,6 +17,7 @@ class _CategoryManagementCardState extends State<CategoryManagementCard> {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.all(16),
+      // height: MediaQuery.of(context).size.height * 0.5,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),

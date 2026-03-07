@@ -205,7 +205,9 @@ class _AddStockSheetState extends State<AddStockSheet> {
                             if (selectedCategoryId == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text("Please select a category"),
+                                  content: Center(
+                                    child: Text("Please select a category"),
+                                  ),
 
                                   backgroundColor: Colors.orange,
                                   duration: Duration(seconds: 2),
@@ -219,7 +221,9 @@ class _AddStockSheetState extends State<AddStockSheet> {
                             if (selectedNameId == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text("identifier Error"),
+                                  content: Center(
+                                    child: Text("identifier Error"),
+                                  ),
                                   backgroundColor: Colors.orange,
                                   duration: Duration(seconds: 2),
                                   behavior: SnackBarBehavior.floating,
@@ -234,7 +238,9 @@ class _AddStockSheetState extends State<AddStockSheet> {
                                 int.tryParse(_amountController.text) == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text("Total Cost Error"),
+                                  content: Center(
+                                    child: Text("Total Cost Error"),
+                                  ),
                                   backgroundColor: Colors.orange,
                                   duration: Duration(seconds: 2),
                                   behavior: SnackBarBehavior.floating,
@@ -250,7 +256,9 @@ class _AddStockSheetState extends State<AddStockSheet> {
                                     null) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text("Quantity Error"),
+                                  content: Center(
+                                    child: Text("Quantity Error"),
+                                  ),
                                   backgroundColor: Colors.orange,
                                   duration: Duration(seconds: 2),
                                   behavior: SnackBarBehavior.floating,
@@ -387,7 +395,7 @@ class _AddStockSheetState extends State<AddStockSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Center(child: Text("🦹‍♂️ New Stock Added 🦹‍♂️")),
+            content: Center(child: Text("New Stock Added")),
             backgroundColor: Color.fromARGB(255, 76, 175, 79),
             duration: Duration(seconds: 4),
             // behavior: SnackBarBehavior.floating,
@@ -422,85 +430,134 @@ class _AddStockSheetState extends State<AddStockSheet> {
     setState(() => _isLoading = true);
 
     try {
-      double newQty = double.parse(_quantityController.text);
-      double newAmount = double.parse(_amountController.text);
-      double avgPrice = newAmount / newQty;
+      // 1. Parse current inputs
+      final int newQty = int.parse(_quantityController.text);
+      final int newAmount = int.parse(_amountController.text);
+      final double avgPrice = newAmount / newQty;
 
+      // 2. Prepare the entry for the InventoryExpenses table
       final entry = InventoryExpensesCompanion(
         id: Value(widget.invId!),
         nameIdentifier: Value(selectedNameId!),
-        date: Value(_selectedDate!), // Keep original date or update?
-        quantity: Value(newQty.toInt()),
-        amount: Value(newAmount.toInt()),
+        date: Value(_selectedDate!),
+        quantity: Value(newQty),
+        amount: Value(newAmount),
         note: Value(_noteController.text),
         avgPrice: Value(avgPrice),
       );
 
+      // 3. Start a Database Transaction to ensure data integrity
+      // If any part fails, the entire update is rolled back.
       await database.transaction(() async {
-        // check if the nameId changed, if it did..
+        // --- SCENARIO A: THE ITEM (IDENTIFIER) HAS CHANGED ---
+        // Example: Changing an entry from "Blue Jeans" to "Red Shirts"
         if (selectedNameId != _originalSelectedIdentifierId) {
-          // check the stock table for the old nameId
-          // see to see if when you delete the original inventory, the quantity is 0+
-          StockData? existingStock = await database.getStockIdbyNameIdentifier(
+          // Step 1: "Reverse" the old stock
+          StockData? oldStock = await database.getStockIdbyNameIdentifier(
             _originalSelectedIdentifierId!,
           );
 
-          if (existingStock != null &&
-              existingStock.quantity - _originalQuantity! >= 0) {
-            // add the original stock back
+          if (oldStock != null) {
+            // Check if removing the original quantity makes stock negative.
+            // If it does, it means items from THIS specific purchase were already sold.
+            if (oldStock.quantity - _originalQuantity! < 0) {
+              throw Exception(
+                "Cannot change item: You have already sold units of the original item. "
+                "Delete the associated sales first.",
+              );
+            }
+
+            // Deduct the original quantity from the old item's stock
             await database.updateStock(
               StockCompanion(
-                id: Value(existingStock.id),
-                quantity: Value(existingStock.quantity - _originalQuantity!),
+                id: Value(oldStock.id),
+                quantity: Value(oldStock.quantity - _originalQuantity!),
+              ),
+            );
+          }
+
+          // Step 2: "Apply" the new stock to the new item
+          StockData? newStock = await database.getStockIdbyNameIdentifier(
+            selectedNameId!,
+          );
+
+          if (newStock == null) {
+            // If no stock record exists for this new item yet, create one
+            await database.insertStock(
+              StockCompanion.insert(
+                nameIdentifier: selectedNameId!,
+                quantity: newQty,
               ),
             );
           } else {
-            throw Exception(
-              // TODO: an alert maybe?
-              "The original stock has already been sold. delete the sales first then add the new stock.",
+            // Add the new quantity to the existing stock record
+            await database.updateStock(
+              StockCompanion(
+                id: Value(newStock.id),
+                quantity: Value(newStock.quantity + newQty),
+              ),
             );
           }
-          // and after that, now add the new values
+        }
+        // --- SCENARIO B: ITEM IS THE SAME, QUANTITY CHANGED ---
+        // Example: Fixing a typo where you entered 10 units instead of 12
+        else {
           StockData? currentStock = await database.getStockIdbyNameIdentifier(
             selectedNameId!,
           );
-          if (currentStock == null) throw Exception("Linked stock not found");
-          database.updateStock(
-            StockCompanion(
-              id: Value(currentStock.id),
-              quantity: Value(currentStock.quantity + newQty.toInt()),
-            ),
-          );
-          database.updateInventoryExpense(entry);
-        } else {
-          // if the nameId didn't change
-          // 1. Get the current stock
-          StockData? currentStock = await database.getStockIdbyNameIdentifier(
-            selectedNameId!,
-          );
-          if (currentStock == null) throw Exception("Linked stock not found");
-          await database.updateInventoryExpense(entry);
+          if (currentStock == null) throw Exception("Stock record not found.");
+
+          // CALCULATE THE DELTA (The difference between new and old)
+          // If original was 10 and new is 12, delta is +2 (Add to stock)
+          // If original was 10 and new is 8, delta is -2 (Subtract from stock)
+          int delta = newQty - _originalQuantity!;
+
+          // VALIDATION: Prevent negative stock
+          // If we are reducing the quantity (negative delta), check if the
+          // physical shelf has enough units left to accommodate the reduction.
+          if (currentStock.quantity + delta < 0) {
+            throw Exception(
+              "Insufficient stock: You are trying to reduce this purchase by ${delta.abs()} units, "
+              "but only ${currentStock.quantity} units are currently in stock.",
+            );
+          }
+
+          // Update the stock by adding the delta (could be a negative number)
           await database.updateStock(
             StockCompanion(
               id: Value(currentStock.id),
-              quantity: Value(currentStock.quantity + newQty.toInt()),
+              quantity: Value(currentStock.quantity + delta),
             ),
           );
         }
+
+        // 4. FINALLY: Update the expense record itself
+        // Crucial: Use 'await' so the transaction waits for completion
+        await database.updateInventoryExpense(entry);
       });
 
+      // 5. Success Feedback and Navigation
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Stock Updated Successfully")),
+          const SnackBar(
+            content: Center(child: Text("Stock Record Updated Successfully")),
+            backgroundColor: Colors.green,
+          ),
         );
         Navigator.pop(context);
       }
     } catch (e) {
+      // 6. Error Handling
       debugPrint("Error updating stock: $e");
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Update failed: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Center(
+              child: Text(e.toString().replaceAll("Exception: ", "")),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

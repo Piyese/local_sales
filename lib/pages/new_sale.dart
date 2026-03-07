@@ -192,7 +192,9 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
                         if (_selectedCategoryId == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text("Please select a category"),
+                              content: Center(
+                                child: Text("Please select a category"),
+                              ),
 
                               backgroundColor: Colors.orange,
                               duration: Duration(seconds: 2),
@@ -206,7 +208,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
                         if (_selectedNameId == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text("identifier Error"),
+                              content: Center(child: Text("identifier Error")),
                               backgroundColor: Colors.orange,
                               duration: Duration(seconds: 2),
                               behavior: SnackBarBehavior.floating,
@@ -221,7 +223,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
                             int.tryParse(_amountController.text) == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text("Total Cost Error"),
+                              content: Center(child: Text("Total Cost Error")),
                               backgroundColor: Colors.orange,
                               duration: Duration(seconds: 2),
                               behavior: SnackBarBehavior.floating,
@@ -236,7 +238,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
                             int.tryParse(_qtyController.text) == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text("Quantity Error"),
+                              content: Center(child: Text("Quantity Error")),
                               backgroundColor: Colors.orange,
                               duration: Duration(seconds: 2),
                               behavior: SnackBarBehavior.floating,
@@ -490,7 +492,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Successfully added to sales order"),
+          content: Center(child: Text("Successfully added to sales order")),
           backgroundColor: Colors.green,
           duration: Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
@@ -504,7 +506,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString()),
+          content: Center(child: Text(e.toString())),
           backgroundColor: Colors.red[400],
           duration: Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
@@ -650,7 +652,7 @@ class _NewSaleSheetState extends State<NewSaleSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString()),
+          content: Center(child: Text(e.toString())),
           backgroundColor: Colors.red[400],
           duration: Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,

@@ -5,12 +5,14 @@ import 'package:local_sales/pages/add_stock.dart';
 import 'package:local_sales/pages/new_expense.dart';
 import 'package:local_sales/pages/new_sale.dart';
 import 'package:local_sales/pages/onboard.dart';
+// import 'package:local_sales/templates/exp_summary.dart';
+// import 'package:local_sales/templates/stockhealth.dart';
 import 'package:local_sales/templates/analytic_header.dart';
 import 'package:local_sales/templates/categories.dart';
+import 'package:local_sales/templates/exp_breakdown.dart';
 import 'package:local_sales/templates/header.dart';
 import 'package:local_sales/templates/recents.dart';
 import 'package:local_sales/templates/stk_health.dart';
-// import 'package:local_sales/templates/stockhealth.dart';
 import 'package:local_sales/templates/totalsales.dart';
 import 'package:local_sales/templates/pnl_summary.dart';
 
@@ -123,10 +125,42 @@ class _MyHomePageState extends State<MyHomePage>
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       SummaryProfitCard(),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 24.0),
+                        child: Text(
+                          "Expenses Breakdown",
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      ExpenseBreakdownWidget(),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 24.0),
+                        child: Text(
+                          "Category Management",
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
                       CategoryManagementCard(),
                       // StockHealthWidget(),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 24.0),
+                        child: Text(
+                          "Stock Health",
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
                       StkkHealthWidget(),
                     ],
                   ),

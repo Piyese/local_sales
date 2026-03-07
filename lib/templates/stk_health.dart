@@ -67,7 +67,7 @@ class _StkkHealthWidgetState extends State<StkkHealthWidget> {
             ],
           ),
           margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-          height: MediaQuery.of(context).size.height * 0.7,
+          height: MediaQuery.of(context).size.height * 0.5,
           child: StreamBuilder<List<StockHealthData>>(
             stream: database.watchStockHealth(range: range),
             builder: (context, snapshot) {

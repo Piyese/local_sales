@@ -1,8 +1,9 @@
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
+import 'package:local_sales/database/database.dart';
 import 'package:local_sales/main.dart';
 import 'package:local_sales/pages/add_stock.dart';
-import 'package:local_sales/pages/new_expense.dart'; // To access your 'database' instance
+import 'package:local_sales/pages/new_expense.dart';
 
 class StockEntriesPage extends StatelessWidget {
   const StockEntriesPage({super.key});
@@ -43,6 +44,7 @@ class StockEntriesPage extends StatelessWidget {
               final cat = row.readTable(database.categories);
 
               return _DetailedStockTile(
+                itemData: entry,
                 id: entry.id,
                 itemName: item.name,
                 category: cat.name,
@@ -65,6 +67,7 @@ class _DetailedStockTile extends StatelessWidget {
   final int amount;
   final DateTime date;
   final String category;
+  final InventoryExpense itemData;
 
   const _DetailedStockTile({
     required this.id,
@@ -73,6 +76,7 @@ class _DetailedStockTile extends StatelessWidget {
     required this.amount,
     required this.date,
     required this.category,
+    required this.itemData,
   });
 
   @override
@@ -154,7 +158,7 @@ class _DetailedStockTile extends StatelessWidget {
                         color: Colors.redAccent,
                         size: 20,
                       ),
-                      onPressed: () => _deleteEntry(context),
+                      onPressed: () => _handleDelete(context, itemData),
                     ),
                   ],
                 ),
@@ -171,7 +175,52 @@ class _DetailedStockTile extends StatelessWidget {
     showTopSheet(context, AddStockSheet(isEditing: true, invId: id));
   }
 
-  void _deleteEntry(BuildContext context) {
-    // Add deletion logic here using database.deleteInventoryEntry(id)
+  // Inside your DetailTile or the widget containing it
+  void _handleDelete(BuildContext context, InventoryExpense itemData) async {
+    // 1. Confirm deletion with the user
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Record?"),
+        content: const Text(
+          "This will permanently remove this expense and reduce your current stock level.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      // 2. Call the database method we created above
+      // Assuming 'itemData' is the InventoryExpense record
+      await database.deleteInventoryExpenseWithStockCheck(itemData);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Center(child: Text("Entry deleted successfully")),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll("Exception: ", "")),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 }

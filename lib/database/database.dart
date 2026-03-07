@@ -253,7 +253,72 @@ class AppDatabase extends _$AppDatabase {
           ..where((tbl) => tbl.categoryType.equalsValue(CategoryType.stock)))
         .watch();
   }
+
   // END CATEGORIES
+  Stream<List<CategoryExpense>> watchLogisticalExpensesByCategory(
+    DateTimeRange range,
+  ) {
+    final amountSum = logisticalExpenses.amount.sum();
+    final query = selectOnly(logisticalExpenses).join([
+      innerJoin(
+        categories,
+        categories.id.equalsExp(logisticalExpenses.category),
+      ),
+    ]);
+
+    query.addColumns([categories.name, amountSum]);
+    query.where(
+      logisticalExpenses.date.isBetweenValues(range.start, range.end),
+    );
+    query.groupBy([categories.name]);
+    // Order by highest spend first
+    query.orderBy([
+      OrderingTerm(expression: amountSum, mode: OrderingMode.desc),
+    ]);
+
+    return query.watch().map((rows) {
+      return rows
+          .map(
+            (row) => CategoryExpense(
+              categoryName: row.read(categories.name) ?? 'Unknown',
+              totalAmount: row.read(amountSum) ?? 0,
+            ),
+          )
+          .toList();
+    });
+  }
+
+  Stream<List<CategoryExpense>> watchInventoryExpensesByCategory(
+    DateTimeRange range,
+  ) {
+    final amountSum = inventoryExpenses.amount.sum();
+    // For inventory, we join through NameIdentifier to get the Category
+    final query = selectOnly(inventoryExpenses).join([
+      innerJoin(
+        nameIdentifier,
+        nameIdentifier.id.equalsExp(inventoryExpenses.nameIdentifier),
+      ),
+      innerJoin(categories, categories.id.equalsExp(nameIdentifier.category)),
+    ]);
+
+    query.addColumns([categories.name, amountSum]);
+    query.where(inventoryExpenses.date.isBetweenValues(range.start, range.end));
+    query.groupBy([categories.name]);
+    query.orderBy([
+      OrderingTerm(expression: amountSum, mode: OrderingMode.desc),
+    ]);
+
+    return query.watch().map((rows) {
+      return rows
+          .map(
+            (row) => CategoryExpense(
+              categoryName: row.read(categories.name) ?? 'Unknown',
+              totalAmount: row.read(amountSum) ?? 0,
+            ),
+          )
+          .toList();
+    });
+  }
 
   // LOGISTICAL EXPENSES
   Future<int> insertLogisticalExpense(LogisticalExpensesCompanion le) {
@@ -268,6 +333,42 @@ class AppDatabase extends _$AppDatabase {
 
   Future updateLogisticalExpenseAlt(LogisticalExpensesCompanion entry) {
     return update(logisticalExpenses).replace(entry);
+  }
+
+  // Inside your AppDatabase class
+  Future<void> deleteInventoryExpenseWithStockCheck(
+    InventoryExpense item,
+  ) async {
+    return transaction(() async {
+      // 1. Get current stock for this specific item
+      final stock = await getStockIdbyNameIdentifier(item.nameIdentifier);
+
+      if (stock == null) {
+        throw Exception("Stock record not found for this item.");
+      }
+
+      // 2. Check if removing this purchase would result in negative stock
+      // (i.e., Have you already sold these items?)
+      if (stock.quantity - item.quantity < 0) {
+        throw Exception(
+          "Cannot delete: You have ${stock.quantity} in stock, but this record "
+          "represents ${item.quantity} units. Delete associated sales first.",
+        );
+      }
+
+      // 3. Deduct the quantity from the stock table
+      await updateStock(
+        StockCompanion(
+          id: Value(stock.id),
+          quantity: Value(stock.quantity - item.quantity),
+        ),
+      );
+
+      // 4. Delete the inventory expense record
+      await (delete(
+        inventoryExpenses,
+      )..where((t) => t.id.equals(item.id))).go();
+    });
   }
 
   Future deleteLogisticalExpense(int id) {
@@ -355,14 +456,15 @@ class AppDatabase extends _$AppDatabase {
 
   Future<TypedResult> getInventoryWithCategoryAndName(int id) {
     final query = select(inventoryExpenses).join([
-      // Join 1: Stock to NameIdentifier
+      // FIX: Join inventoryExpenses to NameIdentifier
       innerJoin(
         nameIdentifier,
-        nameIdentifier.id.equalsExp(stock.nameIdentifier),
+        nameIdentifier.id.equalsExp(inventoryExpenses.nameIdentifier),
       ),
-      // Join 2: NameIdentifier to Categories
+      // Join NameIdentifier to Categories (This part was correct)
       innerJoin(categories, categories.id.equalsExp(nameIdentifier.category)),
     ]);
+
     query.where(inventoryExpenses.id.equals(id));
     return query.getSingle();
   }
@@ -983,4 +1085,10 @@ class DailyProfitability {
     required this.income,
     required this.cost,
   });
+}
+
+class CategoryExpense {
+  final String categoryName;
+  final int totalAmount;
+  CategoryExpense({required this.categoryName, required this.totalAmount});
 }
